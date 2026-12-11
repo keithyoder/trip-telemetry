@@ -64,7 +64,9 @@ def test_only_the_sync_thread_publishes(broker, rabbit_logger, wait_for):
     assert threading.current_thread() not in broker.publishing_threads
 
 
-def test_writing_while_offline_does_not_trigger_reconnects(broker, offline, rabbit_logger, wait_for):
+def test_writing_while_offline_does_not_trigger_reconnects(
+    broker, offline, rabbit_logger, wait_for
+):
     logger = rabbit_logger(sync_interval=60)
     logger.write(reading(0))
     for second in range(1, 50):
@@ -75,7 +77,7 @@ def test_writing_while_offline_does_not_trigger_reconnects(broker, offline, rabb
 
 def test_daily_max_min_covers_today_only(offline, rabbit_logger):
     logger = rabbit_logger()
-    logger.write(reading(-3600, temp=99.0))   # yesterday
+    logger.write(reading(-3600, temp=99.0))  # yesterday
     logger.write(reading(10, temp=18.0))
     logger.write(reading(20, temp=31.0))
     logger.write(reading(30, temp=None))

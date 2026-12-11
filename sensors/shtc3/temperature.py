@@ -1,6 +1,7 @@
 from sensors.sensor import Sensor
 from dash import dcc
 
+
 class Temperature(Sensor):
     def __init__(self, device):
         super().__init__(device, "shtc3_temperature", "C")
@@ -19,9 +20,7 @@ class Temperature(Sensor):
         return super().current_max_min(current, daily_range)
 
     def dashboard_gauge(self):
-        return dcc.Graph(
-            id=self.key
-        )
+        return dcc.Graph(id=self.key)
         # return GraduatedBar(
         #     id=self.key,
         #     color={"gradient":True,"ranges":{"blue":[0,15],"yellow":[15,30],"red":[30,40]}},

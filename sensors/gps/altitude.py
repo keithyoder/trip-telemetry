@@ -1,5 +1,6 @@
 from sensors.sensor import Sensor
 
+
 class Altitude(Sensor):
     def __init__(self, device):
         super().__init__(device, "gps_altitude", "meters", precision=0)

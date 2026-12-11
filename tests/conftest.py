@@ -2,6 +2,7 @@
 Shared fixtures. Nothing here may reach the real database, the real RabbitMQ
 server or real hardware, even when run on the Pi with a live .env.
 """
+
 import os
 import sys
 import time
@@ -15,7 +16,7 @@ os.environ.update(
     RABBITMQ_PASSWORD="test",
     ODB_PORT="/dev/null-obd",
 )
-sys.modules["board"] = None   # makes `import board` fail, so no I2C access
+sys.modules["board"] = None  # makes `import board` fail, so no I2C access
 
 import gpsd
 import pika
@@ -52,6 +53,7 @@ def car(monkeypatch):
 def no_gpsd(monkeypatch):
     def refuse(*args, **kwargs):
         raise ConnectionError("no gpsd in tests")
+
     monkeypatch.setattr(gpsd, "connect", refuse)
     monkeypatch.setattr(gpsd, "get_current", refuse)
 
@@ -77,6 +79,7 @@ def database(monkeypatch):
     # and anything missed fails instead of reaching the real database
     def unpatched(*args, **kwargs):
         raise AssertionError("a test tried to open the real database")
+
     monkeypatch.setattr(pymongo, "MongoClient", unpatched)
 
     class Database:
@@ -125,6 +128,7 @@ def wait_for():
         while not condition():
             assert time.monotonic() < deadline, "timed out"
             time.sleep(0.01)
+
     return wait
 
 

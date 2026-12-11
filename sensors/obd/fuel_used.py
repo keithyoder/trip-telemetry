@@ -36,16 +36,16 @@ class FuelUsed(Sensor):
     fundamental trustworthiness ceiling of the underlying estimate.
     """
 
-    DISPLACEMENT_L = 2.0            # Pajero TR4 2.0 (2014), confirmed 1999cc
-    ETHANOL_BLEND_PCT = 30          # update if the actual/mandated blend changes
+    DISPLACEMENT_L = 2.0  # Pajero TR4 2.0 (2014), confirmed 1999cc
+    ETHANOL_BLEND_PCT = 30  # update if the actual/mandated blend changes
     ETHANOL_DENSITY_KG_L = 0.789
     GASOLINE_DENSITY_KG_L = 0.745
     AFR_ETHANOL = 9.0
     AFR_GASOLINE = 14.7
-    AIR_DENSITY_G_L = 1.184         # at 25degC, 101.3 kPa (SAE standard conditions)
-    MAX_INTERVAL_SECONDS = 3.0      # normal cadence is ~1s; anything longer
-                                     # (restart, hang, slow query) gets clamped
-                                     # rather than multiplied straight into the total
+    AIR_DENSITY_G_L = 1.184  # at 25degC, 101.3 kPa (SAE standard conditions)
+    MAX_INTERVAL_SECONDS = 3.0  # normal cadence is ~1s; anything longer
+    # (restart, hang, slow query) gets clamped
+    # rather than multiplied straight into the total
     CALIBRATION_FACTOR = 1.685
 
     def __init__(self, device):
@@ -96,8 +96,4 @@ class FuelUsed(Sensor):
             return None
 
     def dashboard_gauge(self):
-        return LEDDisplay(
-            id=self.key,
-            label="Fuel Used (mL)",
-            value=0
-        )
+        return LEDDisplay(id=self.key, label="Fuel Used (mL)", value=0)

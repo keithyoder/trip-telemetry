@@ -14,7 +14,7 @@ class LogThrottle:
 
     STOP_AFTER_SECONDS = 180
     STOPPED_INTERVAL_SECONDS = 30
-    MOVING_GPS_SPEED_MPS = 1.0   # below this is drift from a parked car
+    MOVING_GPS_SPEED_MPS = 1.0  # below this is drift from a parked car
     FUEL_KEY = "obd_fuel_used_ml"
 
     def __init__(self, clock=time.monotonic):
@@ -39,8 +39,9 @@ class LogThrottle:
         elif self._stopped_since is None and (moving is False or not self._has_moved):
             self._stopped_since = now
 
-        slowed = (self._stopped_since is not None
-                  and now - self._stopped_since >= self.STOP_AFTER_SECONDS)
+        slowed = (
+            self._stopped_since is not None and now - self._stopped_since >= self.STOP_AFTER_SECONDS
+        )
         if slowed and now - self._last_logged < self.STOPPED_INTERVAL_SECONDS:
             return None
 
@@ -58,5 +59,4 @@ class LogThrottle:
 
         if obd_speed is None and gps_speed is None:
             return None
-        return ((obd_speed or 0) > 0
-                or (gps_speed or 0) >= self.MOVING_GPS_SPEED_MPS)
+        return (obd_speed or 0) > 0 or (gps_speed or 0) >= self.MOVING_GPS_SPEED_MPS

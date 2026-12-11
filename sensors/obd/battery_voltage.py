@@ -26,8 +26,4 @@ class BatteryVoltage(Sensor):
             return None
 
     def dashboard_gauge(self):
-        return LEDDisplay(
-            id=self.key,
-            label="Battery Voltage (V)",
-            value=0
-        )
+        return LEDDisplay(id=self.key, label="Battery Voltage (V)", value=0)
