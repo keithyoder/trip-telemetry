@@ -27,7 +27,7 @@ Configuration comes from `.env` (never commit it): `DEVICE`, `ODB_PORT` (spelled
 - `trip_detector.py`: splits logged GPS points into trips (haversine distance, stop and gap thresholds), with incremental caching and KML export.
 - `helpers/`: local-day boundaries in UTC (`today.py`), sunrise/sunset (`solar_position.py`).
 
-`dashboard.py` runs a background thread that reads all devices, merges their values into one flat dict, and passes it through `helpers/log_throttle.LogThrottle` before logging: after 3 minutes stopped only one record per 30 s is saved, with the skipped `obd_fuel_used_ml` deltas added into it. Don't assume records are 1 s apart. The GPS timestamp replaces the system time when available, and the timestamp is also the Mongo `_id`. Both loggers set a TTL index on `logs.timestamp` at startup, so MongoDB deletes records older than 90 days (`LOG_RETENTION_DAYS` in `loggers/mongodb.py`). Starting either one against a database with older data deletes that data. MongoDB holds it as a native UTC datetime (`MongoClient()` is `tz_aware`); only the RabbitMQ message uses ISO strings.
+`dashboard.py` runs a background thread that reads all devices, merges their values into one flat dict, and passes it through `helpers/log_throttle.LogThrottle` before logging: after 3 minutes stopped only one record per 30 s is saved, with the skipped `obd_fuel_used_ml` deltas added into it. Don't assume records are 1 s apart. The GPS timestamp replaces the system time when available, and the timestamp is also the Mongo `_id`. Both loggers index `logs.timestamp` at startup. Logs are kept indefinitely. MongoDB holds it as a native UTC datetime (`MongoClient()` is `tz_aware`); only the RabbitMQ message uses ISO strings.
 
 ## Conventions
 

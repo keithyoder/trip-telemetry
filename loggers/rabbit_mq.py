@@ -21,7 +21,7 @@ class RabbitMQLogger(MongoQueries):
         - sync_interval: Seconds between sync attempts (default: 30)
         """
         self.client, self.db, self.collection = MongoClient()
-        self.ensure_expiry()
+        self.ensure_index()
         
         # Collection for unsent messages queue
         self.queue_collection = self.db['rabbitmq_queue']

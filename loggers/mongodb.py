@@ -10,8 +10,6 @@ from bson import ObjectId
 
 load_dotenv()
 
-LOG_RETENTION_DAYS = 90
-
 def MongoClient():
     client = pymongo.MongoClient('localhost', 27017, tz_aware=True)
     db = client['pi_i2c_logger']
@@ -19,24 +17,14 @@ def MongoClient():
     return client, db, collection
 
 class MongoQueries:
-    """Queries and upkeep for self.collection, shared by the loggers"""
+    """Queries and indexing for self.collection, shared by the loggers"""
 
-    def ensure_expiry(self, days=LOG_RETENTION_DAYS):
-        """
-        Have MongoDB delete logs older than `days`, using a TTL index on
-        timestamp. Records with a string timestamp never expire.
-        """
-        seconds = days * 24 * 60 * 60
+    def ensure_index(self):
+        """Index timestamp, which daily_max_min and trip detection search by"""
         try:
-            try:
-                self.collection.create_index('timestamp', expireAfterSeconds=seconds)
-            except pymongo.errors.OperationFailure:
-                # the index exists with another lifetime: change it in place
-                self.collection.database.command(
-                    'collMod', self.collection.name,
-                    index={'keyPattern': {'timestamp': 1}, 'expireAfterSeconds': seconds})
+            self.collection.create_index('timestamp')
         except Exception as e:
-            print(f"Could not set up log expiry: {e}")
+            print(f"Could not index logs by timestamp: {e}")
 
     def avg_per_minute(self, key):
         pipeline = [
@@ -101,7 +89,7 @@ class MongoQueries:
 class MongoDBLogger(MongoQueries):
     def __init__(self, enable_rabbitmq=None):
         self.client, self.db, self.collection = MongoClient()
-        self.ensure_expiry()
+        self.ensure_index()
         if enable_rabbitmq is None:
             enable_rabbitmq = env.get('RABBITMQ_ENABLED', 'true').lower() in ('true', '1', 'yes')
      
