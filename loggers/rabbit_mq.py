@@ -15,10 +15,13 @@ class RabbitMQLogger(MongoQueries):
     def __init__(self, rabbitmq_config=None, sync_interval=30):
         """
         Offline-first logger that queues to MongoDB and syncs to RabbitMQ when connected
+
+        pika connections are not thread safe, so only the sync thread talks to
+        RabbitMQ. write() just queues and wakes it.
         
         Parameters:
         - rabbitmq_config: Dict with RabbitMQ connection settings
-        - sync_interval: Seconds between sync attempts (default: 30)
+        - sync_interval: Seconds between connection attempts while offline (default: 30)
         """
         self.client, self.db, self.collection = MongoClient()
         self.ensure_index()
@@ -45,6 +48,8 @@ class RabbitMQLogger(MongoQueries):
         
         # Start background sync thread
         self.running = True
+        self._wake = threading.Event()   # something new to send
+        self._stop = threading.Event()
         self.sync_thread = threading.Thread(target=self._sync_loop, daemon=True)
         self.sync_thread.start()
         
@@ -79,6 +84,8 @@ class RabbitMQLogger(MongoQueries):
             
             self.rabbitmq_connection = pika.BlockingConnection(parameters)
             self.rabbitmq_channel = self.rabbitmq_connection.channel()
+            # basic_publish then raises unless the server accepts the message
+            self.rabbitmq_channel.confirm_delivery()
             self.rabbitmq_channel.queue_declare(
                 queue=self.rabbitmq_config.get('queue', 'telemetry_sync'),
                 durable=True
@@ -89,6 +96,7 @@ class RabbitMQLogger(MongoQueries):
             return True
             
         except Exception as e:
+            print(f"[ERROR] RabbitMQ connection failed: {type(e).__name__}: {e}")
             self.is_connected = False
             if self.rabbitmq_connection and not self.rabbitmq_connection.is_closed:
                 try:
@@ -132,6 +140,7 @@ class RabbitMQLogger(MongoQueries):
                 exchange='',
                 routing_key=self.rabbitmq_config.get('queue', 'telemetry_sync'),
                 body=json.dumps(message),
+                mandatory=True,
                 properties=pika.BasicProperties(
                     delivery_mode=2,  # Make message persistent
                 )
@@ -144,58 +153,61 @@ class RabbitMQLogger(MongoQueries):
             return False
 
     def _sync_queue(self):
-        """Sync queued messages to RabbitMQ"""
-        if not self.is_connected:
-            if not self._setup_rabbitmq():
-                return 0
-        
-        # Get oldest messages first
-        queued_messages = list(self.queue_collection.find().sort('created_at', 1).limit(100))
-        
-        if not queued_messages:
-            return 0
-        
-        synced_count = 0
-        
-        for queued_msg in queued_messages:
-            message = queued_msg.get('message')
-            
-            if self._publish_message(message):
-                # Successfully published, remove from queue
+        """Send everything queued, oldest first. Only the sync thread calls this."""
+        total = 0
+        while self.running:
+            batch = list(self.queue_collection.find().sort('created_at', 1).limit(100))
+            sent = 0
+            for queued_msg in batch:
+                if not self.running or not self._publish_message(queued_msg.get('message')):
+                    break
+                # confirmed by the server, so it is safe to forget
                 self.queue_collection.delete_one({'_id': queued_msg['_id']})
-                synced_count += 1
-            else:
-                # Failed to publish, stop trying
-                break
-        
-        if synced_count > 0:
-            print(f"[OK] Synced {synced_count} messages to RabbitMQ")
-            remaining = self.get_queue_size()
-            if remaining > 0:
-                print(f"[QUEUE] {remaining} messages remaining in queue")
-        
-        return synced_count
+                sent += 1
+            total += sent
+            if len(batch) == 100 and sent == 100:
+                print(f"[OK] Synced {total} messages so far")
+                continue
+            break
+
+        if total > 0:
+            print(f"[OK] Synced {total} messages to RabbitMQ")
+        return total
+
+    def _service_connection(self):
+        """Let pika answer heartbeats and notice a dropped connection"""
+        try:
+            self.rabbitmq_connection.process_data_events(time_limit=0)
+        except Exception as e:
+            print(f"[ERROR] RabbitMQ connection lost: {e}")
+            self.is_connected = False
 
     def _sync_loop(self):
-        """Background thread that continuously tries to sync"""
-        print(f"[QUEUE] Sync loop started (interval: {self.sync_interval}s)")
-        
+        """Background thread that owns the RabbitMQ connection"""
+        print(f"[QUEUE] Sync loop started (retry interval: {self.sync_interval}s)")
+
         while self.running:
             try:
-                queue_size = self.get_queue_size()
-                
-                if queue_size > 0:
-                    if not self.is_connected:
-                        print(f"[SYNC] Attempting to connect... ({queue_size} messages queued)")
-                    
+                # cleared before reading the queue, so a write during the send
+                # still wakes the next pass
+                self._wake.clear()
+
+                if self.is_connected:
+                    self._service_connection()
+                elif self.get_queue_size() > 0:
+                    self._setup_rabbitmq()
+
+                if self.is_connected:
                     self._sync_queue()
-                
-                # Sleep for sync interval
-                time.sleep(self.sync_interval)
-                
             except Exception as e:
                 print(f"[ERROR] Sync loop error: {e}")
-                time.sleep(self.sync_interval)
+                self.is_connected = False
+
+            if self.is_connected:
+                self._wake.wait(self.sync_interval)
+            else:
+                # new readings must not trigger a connection attempt each second
+                self._stop.wait(self.sync_interval)
 
     def write(self, data):
         """Write data to MongoDB and queue for RabbitMQ"""
@@ -219,17 +231,12 @@ class RabbitMQLogger(MongoQueries):
                 'timestamp': clean_doc.get('timestamp')
             }
             
-            # Try to publish immediately if connected
-            if self.is_connected and self._publish_message(message):
-                print(f"[OK] Published to RabbitMQ: {data['_id']}")
-            else:
-                # Queue for later sync
-                self.queue_collection.insert_one({
-                    'message': message,
-                    'created_at': datetime.now(),
-                    'log_id': data['_id']
-                })
-                print(f"[QUEUE] Queued for sync: {data['_id']}")
+            self.queue_collection.insert_one({
+                'message': message,
+                'created_at': datetime.now(),
+                'log_id': data['_id']
+            })
+            self._wake.set()
                 
         except Exception as e:
             print(f"[ERROR] Write error: {e}")
@@ -243,9 +250,9 @@ class RabbitMQLogger(MongoQueries):
         return self.is_connected
 
     def force_sync(self):
-        """Manually trigger a sync attempt"""
+        """Wake the sync thread now, if connected"""
         print("[SYNC] Manual sync triggered")
-        return self._sync_queue()
+        self._wake.set()
 
     def clear_queue(self):
         """Clear all queued messages (use with caution!)"""
@@ -257,24 +264,22 @@ class RabbitMQLogger(MongoQueries):
         """Close connections and stop sync thread"""
         print("[STOP] Shutting down logger...")
         self.running = False
-        
-        # Wait for sync thread to finish
+        self._stop.set()
+        self._wake.set()
+
+        # unsent messages stay queued for the next start
         if self.sync_thread.is_alive():
             self.sync_thread.join(timeout=5)
-        
-        # Final sync attempt
-        if self.get_queue_size() > 0:
-            print("[SYNC] Final sync attempt...")
-            self._sync_queue()
-        
-        # Close connections
-        if self.rabbitmq_connection and not self.rabbitmq_connection.is_closed:
+
+        # only touch the connection once its thread has let go of it
+        if (not self.sync_thread.is_alive()
+                and self.rabbitmq_connection and not self.rabbitmq_connection.is_closed):
             try:
                 self.rabbitmq_connection.close()
                 print("[CLOSE] RabbitMQ connection closed")
-            except:
+            except Exception:
                 pass
-        
+
+        print(f"[QUEUE] Final queue size: {self.get_queue_size()}")
         self.client.close()
         print("[CLOSE] MongoDB connection closed")
-        print(f"[QUEUE] Final queue size: {self.get_queue_size()}")
