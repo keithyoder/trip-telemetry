@@ -7,5 +7,5 @@ class Altitude(Sensor):
     def value(self):
         try:
             return super().value(self.device.report.alt)
-        except:
+        except Exception:
             return None

@@ -7,5 +7,5 @@ class Satellites(Sensor):
     def value(self):
         try:
             return super().value(self.device.report.sats_valid)
-        except:
+        except Exception:
             return None

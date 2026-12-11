@@ -10,7 +10,7 @@ class Speed(Sensor):
     def value(self):
         try:
             return super().value(self.device.query(self.cmd))
-        except:
+        except Exception:
             return None
 
     def dashboard_gauge(self):

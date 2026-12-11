@@ -1,4 +1,3 @@
-import pymongo
 import pika
 import json
 import os
@@ -6,7 +5,6 @@ from datetime import datetime, UTC
 from bson import ObjectId
 from dotenv import load_dotenv
 import threading
-import time
 from loggers.mongodb import MongoClient, MongoQueries
 
 load_dotenv()
@@ -101,7 +99,7 @@ class RabbitMQLogger(MongoQueries):
             if self.rabbitmq_connection and not self.rabbitmq_connection.is_closed:
                 try:
                     self.rabbitmq_connection.close()
-                except:
+                except Exception:
                     pass
             return False
 

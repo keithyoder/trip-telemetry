@@ -9,11 +9,12 @@ Run everything from the repo root: imports are root-relative (`devices.`, `senso
 ```bash
 source .venv/bin/activate
 python3 -m pip install -r requirements-dev.txt
+ruff check .
 pytest                      # needs a local MongoDB; no hardware or RabbitMQ
 python3 dashboard.py        # main entry point: sensor loop + Dash on 0.0.0.0:8050
 ```
 
-There is no linter or build step. GitHub Actions runs `pytest` on each PR.
+There is no build step. GitHub Actions runs `ruff check .` and `pytest` on each PR. The lint rules (`ruff.toml`) cover errors only; the code is not auto-formatted.
 
 Tests use fakes for RabbitMQ, OBD and gpsd (`tests/fakes.py`) and a throwaway MongoDB database. A module that imports `MongoClient` by name must be added to the patch list in `tests/conftest.py`.
 
@@ -58,4 +59,4 @@ To add a sensor: create the class under `sensors/<device>/`, add it to that devi
 
 ## Other files
 
-`my_obd.py` is an old matplotlib prototype with a hardcoded port that refers to an undefined `bmp581`. Reference docs for the sensor libraries are in `SENSORS.md`.
+Reference docs for the sensor libraries are in `SENSORS.md`.

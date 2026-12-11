@@ -7,5 +7,5 @@ class Longitude(Sensor):
     def value(self):
         try:
             return super().value(self.device.report.lon)
-        except:
+        except Exception:
             return None

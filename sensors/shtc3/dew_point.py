@@ -14,7 +14,7 @@ class DewPoint(Sensor):
             log_humidity = log(humidity / 100)
             dew_point = 243.04*(log_humidity+((17.625*temperature)/kelvin)) / (17.625-log_humidity-((17.625*temperature)/kelvin))
             return super().value(dew_point)
-        except:
+        except Exception:
             return None
 
     def figure(self, current, daily_range):

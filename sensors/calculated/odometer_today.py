@@ -12,7 +12,7 @@ class OdometerToday(Sensor):
             trips = self.detector.todays_trips()
             total_distance = sum(trip['total_distance_meters'] for trip in trips)
             return super().value(total_distance / 1000)  # Convert to kilometers
-        except Exception as e:
+        except Exception:
             return None
 
     def dashboard_gauge(self):

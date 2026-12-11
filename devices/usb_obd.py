@@ -128,5 +128,5 @@ class USBOBD(Device):
         if not response.is_null():
             try:
                 return float(response.value.magnitude)
-            except:
+            except Exception:
                 return None

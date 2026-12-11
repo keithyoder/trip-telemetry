@@ -11,7 +11,7 @@ class UVRaw(Sensor):
     def value(self):
         try:
             return super().value(self.device.uvs)
-        except:
+        except Exception:
             return None
 
     def dashboard_gauge(self):

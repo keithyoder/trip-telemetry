@@ -91,7 +91,7 @@ class FuelUsed(Sensor):
 
             fuel_used_ml = fuel_vol_l_s * dt * 1000.0 * self.CALIBRATION_FACTOR
             return super().value(fuel_used_ml)
-        except:
+        except Exception:
             self._last_time = now
             return None
 

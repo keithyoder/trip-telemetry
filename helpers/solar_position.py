@@ -288,7 +288,6 @@ class SolarPosition:
         cos_decl = math.cos(decl)
         sin_decl = math.sin(decl)
         cos_ha = math.cos(hour_angle_rad)
-        sin_ha = math.sin(hour_angle_rad)
         
         # Solar elevation angle
         sin_elevation = sin_lat * sin_decl + cos_lat * cos_decl * cos_ha

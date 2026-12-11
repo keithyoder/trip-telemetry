@@ -1,7 +1,6 @@
 import pymongo
 import pika
 import json
-from bson import json_util
 from helpers.today import Today
 from dotenv import load_dotenv
 from os import environ as env
