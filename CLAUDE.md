@@ -8,11 +8,14 @@ Run everything from the repo root: imports are root-relative (`devices.`, `senso
 
 ```bash
 source .venv/bin/activate
-python3 -m pip install -r requirements.txt
+python3 -m pip install -r requirements-dev.txt
+pytest                      # needs a local MongoDB; no hardware or RabbitMQ
 python3 dashboard.py        # main entry point: sensor loop + Dash on 0.0.0.0:8050
 ```
 
-There is no test suite, linter or build step.
+There is no linter or build step. GitHub Actions runs `pytest` on each PR.
+
+Tests use fakes for RabbitMQ, OBD and gpsd (`tests/fakes.py`) and a throwaway MongoDB database. A module that imports `MongoClient` by name must be added to the patch list in `tests/conftest.py`.
 
 Running needs MongoDB on `localhost:27017` (database `pi_i2c_logger`, collection `logs`). The sensor hardware exists only on the Pi; elsewhere, missing devices report as disconnected or return `None`, so a clean start on a Mac does not show that sensor code works.
 
