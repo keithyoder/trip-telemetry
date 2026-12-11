@@ -5,7 +5,8 @@ class LogThrottle:
     """
     Decides which readings get logged. Every reading is logged until the car
     has been stopped for STOP_AFTER_SECONDS, then one every
-    STOPPED_INTERVAL_SECONDS until it moves again.
+    STOPPED_INTERVAL_SECONDS until it moves again. At startup the car counts
+    as stopped until something shows movement.
 
     obd_fuel_used_ml is a delta since the previous reading, so the deltas of
     skipped readings are added into the next logged record.
@@ -19,6 +20,7 @@ class LogThrottle:
     def __init__(self, clock=time.monotonic):
         self.clock = clock
         self._stopped_since = None
+        self._has_moved = False
         self._last_logged = None
         self._pending_fuel = None
 
@@ -33,7 +35,8 @@ class LogThrottle:
         moving = self._is_moving(values)
         if moving:
             self._stopped_since = None
-        elif moving is False and self._stopped_since is None:
+            self._has_moved = True
+        elif self._stopped_since is None and (moving is False or not self._has_moved):
             self._stopped_since = now
 
         slowed = (self._stopped_since is not None
