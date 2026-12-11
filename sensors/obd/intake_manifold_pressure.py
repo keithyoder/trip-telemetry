@@ -17,8 +17,4 @@ class IntakeManifoldPressure(Sensor):
             return None
 
     def dashboard_gauge(self):
-        return LEDDisplay(
-            id=self.key,
-            label="Intake Manifold Pressure (kPa)",
-            value=0
-        )
+        return LEDDisplay(id=self.key, label="Intake Manifold Pressure (kPa)", value=0)

@@ -17,8 +17,4 @@ class ThrottlePosition(Sensor):
             return None
 
     def dashboard_gauge(self):
-        return LEDDisplay(
-            id=self.key,
-            label="Throttle Position (%)",
-            value=0
-        )
+        return LEDDisplay(id=self.key, label="Throttle Position (%)", value=0)

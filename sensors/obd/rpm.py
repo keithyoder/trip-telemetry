@@ -16,8 +16,4 @@ class RPM(Sensor):
             return None
 
     def dashboard_gauge(self):
-        return LEDDisplay(
-            id=self.key,
-            label="RPM",
-            value=0
-        )
+        return LEDDisplay(id=self.key, label="RPM", value=0)

@@ -17,8 +17,4 @@ class EngineLoad(Sensor):
             return None
 
     def dashboard_gauge(self):
-        return LEDDisplay(
-            id=self.key,
-            label="Engine Load (%)",
-            value=0
-        )
+        return LEDDisplay(id=self.key, label="Engine Load (%)", value=0)

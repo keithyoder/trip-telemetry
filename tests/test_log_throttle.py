@@ -3,7 +3,7 @@ import pytest
 from helpers.log_throttle import LogThrottle
 
 DRIVING = dict(obd_speed=40.0, gps_speed=11.0)
-STOPPED = dict(obd_speed=0.0, gps_speed=0.2)   # GPS drifts while parked
+STOPPED = dict(obd_speed=0.0, gps_speed=0.2)  # GPS drifts while parked
 NO_DATA = dict(obd_speed=None, gps_speed=None)
 
 
@@ -40,10 +40,13 @@ def test_resumes_on_the_first_moving_reading(run):
     assert len(run(5, **DRIVING)) == 5
 
 
-@pytest.mark.parametrize("readings", [
-    dict(obd_speed=5.0, gps_speed=None),
-    dict(obd_speed=None, gps_speed=1.0),
-])
+@pytest.mark.parametrize(
+    "readings",
+    [
+        dict(obd_speed=5.0, gps_speed=None),
+        dict(obd_speed=None, gps_speed=1.0),
+    ],
+)
 def test_either_speed_source_counts_as_movement(run, readings):
     assert len(run(600, **readings)) == 600
 
@@ -59,9 +62,9 @@ def test_losing_both_sources_while_driving_does_not_slow(run):
 
 
 def test_no_fuel_is_lost_by_skipping_readings(run):
-    records = (run(60, fuel=2.0, **DRIVING)
-               + run(900, fuel=0.3, **STOPPED)
-               + run(1, fuel=2.0, **DRIVING))
+    records = (
+        run(60, fuel=2.0, **DRIVING) + run(900, fuel=0.3, **STOPPED) + run(1, fuel=2.0, **DRIVING)
+    )
 
     assert sum(r["obd_fuel_used_ml"] for r in records) == pytest.approx(60 * 2.0 + 900 * 0.3 + 2.0)
 

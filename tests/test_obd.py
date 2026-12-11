@@ -82,8 +82,8 @@ def test_fuel_used_matches_a_hand_calculation(monkeypatch, clock):
     monkeypatch.setattr(fuel_used.time, "monotonic", clock)
     sensor = fuel_used.FuelUsed(Engine())
 
-    assert sensor.value() == 0           # no interval to measure yet
+    assert sensor.value() == 0  # no interval to measure yet
     clock.now += 1
     assert sensor.value() == pytest.approx(3.394, abs=0.002)
-    clock.now += 600                     # a long gap counts as 3 s at most
+    clock.now += 600  # a long gap counts as 3 s at most
     assert sensor.value() == pytest.approx(3 * 3.394, abs=0.005)

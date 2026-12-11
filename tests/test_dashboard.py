@@ -27,8 +27,13 @@ def test_updates_before_there_are_any_readings(dashboard):
 
 def test_shows_todays_min_and_max(dashboard):
     for second, temp in enumerate([22.0, 18.0, 31.0]):
-        dashboard.logger.write({"timestamp": Today.start() + timedelta(seconds=second),
-                                "shtc3_temperature": temp, "shtc3_humidity": 50.0 + second})
+        dashboard.logger.write(
+            {
+                "timestamp": Today.start() + timedelta(seconds=second),
+                "shtc3_temperature": temp,
+                "shtc3_humidity": 50.0 + second,
+            }
+        )
 
     temperature = dashboard.update_output(1)[0]
 

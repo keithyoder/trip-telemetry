@@ -6,7 +6,7 @@ from trip_detector import TripDetector
 
 START = datetime(2026, 3, 1, 12, 0, tzinfo=UTC)
 DAY = (START - timedelta(hours=12), START + timedelta(hours=12))
-METERS_PER_DEGREE = 111_195   # of latitude, for the radius the detector uses
+METERS_PER_DEGREE = 111_195  # of latitude, for the radius the detector uses
 
 
 class Drive:
@@ -35,8 +35,14 @@ class Drive:
         return self
 
     def _log(self, speed):
-        self.logs.append({"timestamp": self.time, "gps_latitude": self.latitude,
-                          "gps_longitude": -35.0, "gps_speed": speed})
+        self.logs.append(
+            {
+                "timestamp": self.time,
+                "gps_latitude": self.latitude,
+                "gps_longitude": -35.0,
+                "gps_speed": speed,
+            }
+        )
 
 
 def detect(database, drive, **kwargs):
@@ -56,11 +62,14 @@ def test_measures_a_single_trip(database):
     assert trips[0]["max_speed_ms"] == 10.0
 
 
-@pytest.mark.parametrize("pause", [
-    pytest.param(lambda d: d.stop(360), id="stopped, every second"),
-    pytest.param(lambda d: d.stop(180).stop(180, every=30), id="stopped, throttled"),
-    pytest.param(lambda d: d.silence(360), id="no records"),
-])
+@pytest.mark.parametrize(
+    "pause",
+    [
+        pytest.param(lambda d: d.stop(360), id="stopped, every second"),
+        pytest.param(lambda d: d.stop(180).stop(180, every=30), id="stopped, throttled"),
+        pytest.param(lambda d: d.silence(360), id="no records"),
+    ],
+)
 def test_a_stop_over_five_minutes_splits_the_trip(database, pause):
     drive = pause(Drive().move(120)).move(120)
 
@@ -77,8 +86,15 @@ def test_ignores_trips_that_are_too_short(database):
 
 def test_ignores_records_without_a_position(database):
     drive = Drive().move(120)
-    drive.logs.insert(60, {"timestamp": drive.logs[59]["timestamp"] + timedelta(milliseconds=500),
-                           "gps_latitude": None, "gps_longitude": None, "gps_speed": None})
+    drive.logs.insert(
+        60,
+        {
+            "timestamp": drive.logs[59]["timestamp"] + timedelta(milliseconds=500),
+            "gps_latitude": None,
+            "gps_longitude": None,
+            "gps_speed": None,
+        },
+    )
     drive.move(1)
 
     assert distances(detect(database, drive))[0] == pytest.approx(1200, abs=10)

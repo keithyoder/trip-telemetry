@@ -17,8 +17,4 @@ class IntakeAirTemp(Sensor):
             return None
 
     def dashboard_gauge(self):
-        return LEDDisplay(
-            id=self.key,
-            label="Intake Air Temp (\u00b0C)",
-            value=0
-        )
+        return LEDDisplay(id=self.key, label="Intake Air Temp (\u00b0C)", value=0)

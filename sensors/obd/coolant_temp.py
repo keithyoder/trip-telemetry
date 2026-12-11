@@ -17,8 +17,4 @@ class CoolantTemp(Sensor):
             return None
 
     def dashboard_gauge(self):
-        return LEDDisplay(
-            id=self.key,
-            label="Coolant Temp (\u00b0C)",
-            value=0
-        )
+        return LEDDisplay(id=self.key, label="Coolant Temp (\u00b0C)", value=0)

@@ -1,6 +1,7 @@
 from sensors.sensor import Sensor
 from dash_daq import LEDDisplay
 
+
 class UVRaw(Sensor):
     def __init__(self, device):
         # precision=-1 (via Sensor's default handling of a falsy precision)
@@ -15,8 +16,4 @@ class UVRaw(Sensor):
             return None
 
     def dashboard_gauge(self):
-        return LEDDisplay(
-            id=self.key,
-            label="UV Raw Count",
-            value=0
-        )
+        return LEDDisplay(id=self.key, label="UV Raw Count", value=0)

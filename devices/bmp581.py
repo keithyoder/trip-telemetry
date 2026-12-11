@@ -6,6 +6,7 @@ from devices.device import Device
 from sensors.bmp581.temperature import Temperature
 from sensors.bmp581.pressure import Pressure
 
+
 class BMP581(Device):
     FORCED_MODE_DELAY_SECONDS = 0.15
 
@@ -14,16 +15,14 @@ class BMP581(Device):
         try:
             import adafruit_bmp5xx
             import board
+
             self.device = adafruit_bmp5xx.BMP5XX_I2C(board.I2C())
             self.device.sea_level_pressure = sea_level_pressure_hpa
             self._mode_module = adafruit_bmp5xx
         except Exception:
             self.device = None
             self._mode_module = None
-        self.sensors = [
-            Temperature(self.device),
-            Pressure(self.device)
-        ]
+        self.sensors = [Temperature(self.device), Pressure(self.device)]
         self.values = {}
 
     def is_connected(self):
@@ -39,5 +38,7 @@ class BMP581(Device):
         time.sleep(self.FORCED_MODE_DELAY_SECONDS)
         ready = self.device.data_ready
         if not ready:
-            logging.warning(f"[BMP581] data_ready=False after forced trigger at {datetime.now(UTC)}")
+            logging.warning(
+                f"[BMP581] data_ready=False after forced trigger at {datetime.now(UTC)}"
+            )
         return ready

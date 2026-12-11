@@ -11,6 +11,7 @@ RESOLUTION_BITS = {
     adafruit_ltr390.Resolution.RESOLUTION_20BIT: 20,
 }
 
+
 class Lux(Sensor):
     def __init__(self, device):
         super().__init__(device, "ltr390_lux", "lumens")
@@ -19,14 +20,10 @@ class Lux(Sensor):
         try:
             raw = self.device.light
             bits = RESOLUTION_BITS.get(self.device.resolution, 20)  # fall back to worst case
-            max_raw = (2 ** bits) - 1
+            max_raw = (2**bits) - 1
             return None if raw >= max_raw else super().value(self.device.lux)
         except Exception:
             return None
 
     def dashboard_gauge(self):
-        return LEDDisplay(
-            id=self.key,
-            label="Lux (lumens)",
-            value=26.5
-        )
+        return LEDDisplay(id=self.key, label="Lux (lumens)", value=26.5)

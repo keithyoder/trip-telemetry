@@ -33,7 +33,7 @@ from sensors.obd.fuel_used import FuelUsed
 
 class USBOBD(Device):
     RECONNECT_INTERVAL_SECONDS = 30
-    ECU_SILENCE_SECONDS = 30    # no RPM answer for this long means the car is gone
+    ECU_SILENCE_SECONDS = 30  # no RPM answer for this long means the car is gone
 
     def __init__(self, port):
         super().__init__("OBD")
@@ -99,8 +99,7 @@ class USBOBD(Device):
             return
         old, self.obd = self.obd, None
         self._silent_since = None
-        self._reconnect_thread = threading.Thread(
-            target=self._reconnect, args=(old,), daemon=True)
+        self._reconnect_thread = threading.Thread(target=self._reconnect, args=(old,), daemon=True)
         self._reconnect_thread.start()
 
     def _reconnect(self, old):

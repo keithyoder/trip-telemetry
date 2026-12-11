@@ -14,7 +14,7 @@ class Device:
             if sensor.key == key:
                 return sensor
         return None
-    
+
     def is_connected(self):
         raise NotImplementedError("This method should be overridden by subclasses.")
 

@@ -17,8 +17,4 @@ class TimingAdvance(Sensor):
             return None
 
     def dashboard_gauge(self):
-        return LEDDisplay(
-            id=self.key,
-            label="Timing Advance (\u00b0)",
-            value=0
-        )
+        return LEDDisplay(id=self.key, label="Timing Advance (\u00b0)", value=0)

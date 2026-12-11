@@ -9,11 +9,13 @@ from bson import ObjectId
 
 load_dotenv()
 
+
 def MongoClient():
-    client = pymongo.MongoClient('localhost', 27017, tz_aware=True)
-    db = client['pi_i2c_logger']
-    collection = db['logs']
+    client = pymongo.MongoClient("localhost", 27017, tz_aware=True)
+    db = client["pi_i2c_logger"]
+    collection = db["logs"]
     return client, db, collection
+
 
 class MongoQueries:
     """Queries and indexing for self.collection, shared by the loggers"""
@@ -21,41 +23,30 @@ class MongoQueries:
     def ensure_index(self):
         """Index timestamp, which daily_max_min and trip detection search by"""
         try:
-            self.collection.create_index('timestamp')
+            self.collection.create_index("timestamp")
         except Exception as e:
             print(f"Could not index logs by timestamp: {e}")
 
     def avg_per_minute(self, key):
         pipeline = [
+            {"$addFields": {"ts": {"$toDate": "$timestamp"}}},
             {
-                '$addFields': {
-                    'ts': { '$toDate': "$timestamp" }
+                "$group": {
+                    "_id": {"$dateTrunc": {"date": "$ts", "unit": "minute"}},
+                    "average": {"$avg": f"${key}"},
                 }
             },
-            {
-                '$group': {
-                    '_id': {
-                        '$dateTrunc': { 'date': "$ts", 'unit': "minute" }
-                    },
-                    'average': {'$avg': f'${key}'}
-                }
-            },
-            {
-                '$sort': {'_id': 1}
-            }
+            {"$sort": {"_id": 1}},
         ]
         return list(self.collection.aggregate(pipeline))
-    
+
     def daily_max_min(self, key):
         pipeline = [
             # match the stored datetime first so the timestamp index is used
             {
                 "$match": {
-                    "timestamp": {
-                        "$gte": Today.start(),
-                        "$lt": Today.end()
-                    },
-                    key: {"$ne": None}   # <- exclude nulls
+                    "timestamp": {"$gte": Today.start(), "$lt": Today.end()},
+                    key: {"$ne": None},  # <- exclude nulls
                 }
             },
             {
@@ -64,23 +55,17 @@ class MongoQueries:
                     "maxReading": {
                         "$top": {
                             "sortBy": {key: -1},
-                            "output": {
-                                "value": "$"+key,
-                                "time": "$timestamp"
-                            }
+                            "output": {"value": "$" + key, "time": "$timestamp"},
                         }
                     },
                     "minReading": {
                         "$top": {
                             "sortBy": {key: 1},
-                            "output": {
-                                "value": "$"+key,
-                                "time": "$timestamp"
-                            }
+                            "output": {"value": "$" + key, "time": "$timestamp"},
                         }
-                    }
+                    },
                 }
-            }
+            },
         ]
         return list(self.collection.aggregate(pipeline))
 
@@ -90,30 +75,32 @@ class MongoDBLogger(MongoQueries):
         self.client, self.db, self.collection = MongoClient()
         self.ensure_index()
         if enable_rabbitmq is None:
-            enable_rabbitmq = env.get('RABBITMQ_ENABLED', 'true').lower() in ('true', '1', 'yes')
-     
+            enable_rabbitmq = env.get("RABBITMQ_ENABLED", "true").lower() in ("true", "1", "yes")
+
         self.rabbitmq_enabled = enable_rabbitmq
         self.rabbitmq_connection = None
         self.rabbitmq_channel = None
-        
+
         if self.rabbitmq_enabled:
             self._setup_rabbitmq()
 
     def _setup_rabbitmq(self):
         """Initialize RabbitMQ connection"""
         try:
-            credentials = pika.PlainCredentials(env.get('RABBITMQ_USER'), env.get('RABBITMQ_PASSWORD'))
+            credentials = pika.PlainCredentials(
+                env.get("RABBITMQ_USER"), env.get("RABBITMQ_PASSWORD")
+            )
             parameters = pika.ConnectionParameters(
-                env.get('RABBITMQ_HOST'),
-                env.get('RABBITMQ_PORT', 5672),
-                'trip_sync',
+                env.get("RABBITMQ_HOST"),
+                env.get("RABBITMQ_PORT", 5672),
+                "trip_sync",
                 credentials,
                 heartbeat=600,
-                blocked_connection_timeout=300
+                blocked_connection_timeout=300,
             )
             self.rabbitmq_connection = pika.BlockingConnection(parameters)
             self.rabbitmq_channel = self.rabbitmq_connection.channel()
-            self.rabbitmq_channel.queue_declare(queue='telemetry_sync', durable=True)
+            self.rabbitmq_channel.queue_declare(queue="telemetry_sync", durable=True)
             print("RabbitMQ connected successfully")
         except Exception as e:
             print(f"RabbitMQ connection failed: {e}")
@@ -123,25 +110,25 @@ class MongoDBLogger(MongoQueries):
         """Publish document to RabbitMQ"""
         if not self.rabbitmq_enabled or not self.rabbitmq_channel:
             return
-        
+
         try:
             # Clean the document to remove MongoDB types
             clean_doc = self._clean_document(document)
-            
+
             message = {
-                'collection': 'logs',
-                'document': clean_doc,
-                'timestamp': clean_doc.get('timestamp')
+                "collection": "logs",
+                "document": clean_doc,
+                "timestamp": clean_doc.get("timestamp"),
             }
-            
+
             # Use regular json.dumps (not json_util.default)
             self.rabbitmq_channel.basic_publish(
-                exchange='',
-                routing_key='telemetry_sync',
+                exchange="",
+                routing_key="telemetry_sync",
                 body=json.dumps(message),  # Regular JSON, not MongoDB extended JSON
                 properties=pika.BasicProperties(
                     delivery_mode=2,
-                )
+                ),
             )
             print(f"Published to RabbitMQ: {document.get('_id')}")
         except Exception as e:
@@ -176,13 +163,13 @@ class MongoDBLogger(MongoQueries):
 
     def write(self, data):
         try:
-            data['_id'] = data['timestamp']  # Use timestamp as ID
+            data["_id"] = data["timestamp"]  # Use timestamp as ID
             self.collection.insert_one(data)
-            
+
             # Publish to RabbitMQ after successful MongoDB insert
             if self.rabbitmq_enabled:
                 self._publish_to_rabbitmq(data)
-                
+
         except Exception as e:
             # Avoid infinite recursion in case logging fails
             print(f"Mongo logging error: {e}")

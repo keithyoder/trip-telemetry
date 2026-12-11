@@ -10,11 +10,12 @@ Run everything from the repo root: imports are root-relative (`devices.`, `senso
 source .venv/bin/activate
 python3 -m pip install -r requirements-dev.txt
 ruff check .
+ruff format .
 pytest                      # needs a local MongoDB; no hardware or RabbitMQ
 python3 dashboard.py        # main entry point: sensor loop + Dash on 0.0.0.0:8050
 ```
 
-There is no build step. GitHub Actions runs `ruff check .` and `pytest` on each PR. The lint rules (`ruff.toml`) cover errors only; the code is not auto-formatted.
+There is no build step. GitHub Actions runs `ruff check .`, `ruff format --check .` and `pytest` on each PR. The lint rules (`ruff.toml`) cover errors only.
 
 Tests use fakes for RabbitMQ, OBD and gpsd (`tests/fakes.py`) and a throwaway MongoDB database. A module that imports `MongoClient` by name must be added to the patch list in `tests/conftest.py`.
 

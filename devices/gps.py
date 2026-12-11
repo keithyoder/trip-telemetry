@@ -10,6 +10,7 @@ from sensors.gps.satellites import Satellites
 from sensors.gps.heading import Heading
 from helpers.solar_position import SolarPosition
 
+
 class GPS(Device):
     def __init__(self):
         super().__init__("GPS")
@@ -29,7 +30,7 @@ class GPS(Device):
             Speed(self),
             Climb(self),
             Satellites(self),
-            Heading(self)
+            Heading(self),
         ]
 
     def read(self):
@@ -55,12 +56,9 @@ class GPS(Device):
     def solar_position(self):
         if not self.report:
             return None
-        coords = {
-            'latitude': self.report.lat,
-            'longitude': self.report.lon
-        }
+        coords = {"latitude": self.report.lat, "longitude": self.report.lon}
         sp = SolarPosition(self.report.get_time(), coords, timezone="America/Recife")
         return sp
-    
+
     def is_connected(self):
         return self.connected
