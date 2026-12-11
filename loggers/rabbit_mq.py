@@ -2,16 +2,16 @@ import pymongo
 import pika
 import json
 import os
-from datetime import datetime
+from datetime import datetime, UTC
 from bson import ObjectId
 from dotenv import load_dotenv
 import threading
 import time
-from loggers.mongodb import MongoClient
+from loggers.mongodb import MongoClient, MongoQueries
 
 load_dotenv()
 
-class RabbitMQLogger:
+class RabbitMQLogger(MongoQueries):
     def __init__(self, rabbitmq_config=None, sync_interval=30):
         """
         Offline-first logger that queues to MongoDB and syncs to RabbitMQ when connected
@@ -21,6 +21,7 @@ class RabbitMQLogger:
         - sync_interval: Seconds between sync attempts (default: 30)
         """
         self.client, self.db, self.collection = MongoClient()
+        self.ensure_expiry()
         
         # Collection for unsent messages queue
         self.queue_collection = self.db['rabbitmq_queue']
@@ -199,11 +200,10 @@ class RabbitMQLogger:
     def write(self, data):
         """Write data to MongoDB and queue for RabbitMQ"""
         try:
-            # Ensure timestamp is in ISO format
+            # MongoDB keeps a native datetime so it can be queried by range;
+            # only the RabbitMQ copy below is converted to ISO strings
             if 'timestamp' not in data:
-                data['timestamp'] = datetime.now().isoformat()
-            elif isinstance(data['timestamp'], datetime):
-                data['timestamp'] = data['timestamp'].isoformat()
+                data['timestamp'] = datetime.now(UTC)
             
             data['_id'] = data['timestamp']
             

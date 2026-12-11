@@ -10,15 +10,98 @@ from bson import ObjectId
 
 load_dotenv()
 
+LOG_RETENTION_DAYS = 90
+
 def MongoClient():
-    client = pymongo.MongoClient('localhost', 27017)
+    client = pymongo.MongoClient('localhost', 27017, tz_aware=True)
     db = client['pi_i2c_logger']
     collection = db['logs']
     return client, db, collection
 
-class MongoDBLogger:
+class MongoQueries:
+    """Queries and upkeep for self.collection, shared by the loggers"""
+
+    def ensure_expiry(self, days=LOG_RETENTION_DAYS):
+        """
+        Have MongoDB delete logs older than `days`, using a TTL index on
+        timestamp. Records with a string timestamp never expire.
+        """
+        seconds = days * 24 * 60 * 60
+        try:
+            try:
+                self.collection.create_index('timestamp', expireAfterSeconds=seconds)
+            except pymongo.errors.OperationFailure:
+                # the index exists with another lifetime: change it in place
+                self.collection.database.command(
+                    'collMod', self.collection.name,
+                    index={'keyPattern': {'timestamp': 1}, 'expireAfterSeconds': seconds})
+        except Exception as e:
+            print(f"Could not set up log expiry: {e}")
+
+    def avg_per_minute(self, key):
+        pipeline = [
+            {
+                '$addFields': {
+                    'ts': { '$toDate': "$timestamp" }
+                }
+            },
+            {
+                '$group': {
+                    '_id': {
+                        '$dateTrunc': { 'date': "$ts", 'unit': "minute" }
+                    },
+                    'average': {'$avg': f'${key}'}
+                }
+            },
+            {
+                '$sort': {'_id': 1}
+            }
+        ]
+        return list(self.collection.aggregate(pipeline))
+    
+    def daily_max_min(self, key):
+        pipeline = [
+            # match the stored datetime first so the timestamp index is used
+            {
+                "$match": {
+                    "timestamp": {
+                        "$gte": Today.start(),
+                        "$lt": Today.end()
+                    },
+                    key: {"$ne": None}   # <- exclude nulls
+                }
+            },
+            {
+                "$group": {
+                    "_id": None,
+                    "maxReading": {
+                        "$top": {
+                            "sortBy": {key: -1},
+                            "output": {
+                                "value": "$"+key,
+                                "time": "$timestamp"
+                            }
+                        }
+                    },
+                    "minReading": {
+                        "$top": {
+                            "sortBy": {key: 1},
+                            "output": {
+                                "value": "$"+key,
+                                "time": "$timestamp"
+                            }
+                        }
+                    }
+                }
+            }
+        ]
+        return list(self.collection.aggregate(pipeline))
+
+
+class MongoDBLogger(MongoQueries):
     def __init__(self, enable_rabbitmq=None):
         self.client, self.db, self.collection = MongoClient()
+        self.ensure_expiry()
         if enable_rabbitmq is None:
             enable_rabbitmq = env.get('RABBITMQ_ENABLED', 'true').lower() in ('true', '1', 'yes')
      
@@ -116,66 +199,3 @@ class MongoDBLogger:
         except Exception as e:
             # Avoid infinite recursion in case logging fails
             print(f"Mongo logging error: {e}")
-
-    def avg_per_minute(self, key):
-        pipeline = [
-            {
-                '$addFields': {
-                    'ts': { '$toDate': "$timestamp" }
-                }
-            },
-            {
-                '$group': {
-                    '_id': {
-                        '$dateTrunc': { 'date': "$ts", 'unit': "minute" }
-                    },
-                    'average': {'$avg': f'${key}'}
-                }
-            },
-            {
-                '$sort': {'_id': 1}
-            }
-        ]
-        return list(self.collection.aggregate(pipeline))
-    
-    def daily_max_min(self, key):
-        pipeline = [
-            {
-                '$addFields': {
-                    'ts': { '$toDate': "$timestamp" }
-                }
-            },
-            {
-                "$match": {
-                    "ts": {
-                        "$gte": Today.start(),
-                        "$lt": Today.end()
-                    },
-                    key: {"$ne": None}   # <- exclude nulls
-                }
-            },
-            {
-                "$group": {
-                    "_id": None,
-                    "maxReading": {
-                        "$top": {
-                            "sortBy": {key: -1},
-                            "output": {
-                                "value": "$"+key,
-                                "time": "$timestamp"
-                            }
-                        }
-                    },
-                    "minReading": {
-                        "$top": {
-                            "sortBy": {key: 1},
-                            "output": {
-                                "value": "$"+key,
-                                "time": "$timestamp"
-                            }
-                        }
-                    }
-                }
-            }
-        ]
-        return list(self.collection.aggregate(pipeline))

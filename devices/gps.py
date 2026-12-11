@@ -38,6 +38,19 @@ class GPS(Device):
         except Exception:
             self.report = None
         super().read()
+        self._blank_without_fix()
+
+    def _blank_without_fix(self):
+        # gpsd-py3 fills in zeros for whatever the current fix can't provide,
+        # which would be logged as a real position at 0,0
+        mode = self.report.mode if self.report else 0
+        missing = []
+        if mode < 2:
+            missing += ["gps_latitude", "gps_longitude", "gps_speed", "gps_heading"]
+        if mode < 3:
+            missing += ["gps_altitude", "gps_climb"]
+        for key in missing:
+            self.values[key] = None
 
     def solar_position(self):
         if not self.report:
