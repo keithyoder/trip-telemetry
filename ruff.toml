@@ -1,0 +1,9 @@
+# errors only: no style rules, no auto-formatting
+target-version = "py311"
+
+[lint]
+select = ["E4", "E7", "E9", "F"]
+
+[lint.per-file-ignores]
+# the environment has to be set before the imports
+"tests/conftest.py" = ["E402"]

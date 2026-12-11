@@ -10,7 +10,7 @@ class SHTC3(Device):
             import adafruit_shtc3
             from board import I2C
             self.device = adafruit_shtc3.SHTC3(I2C())
-        except:
+        except Exception:
             self.device = None
         self.values = {}
         self.sensors = [

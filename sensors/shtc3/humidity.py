@@ -10,7 +10,7 @@ class Humidity(Sensor):
         try:
             _, humidity = self.device.measurements
             return super().value(humidity)
-        except:
+        except Exception:
             return None
 
     def figure(self, current, daily_range):

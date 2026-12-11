@@ -16,7 +16,7 @@ class GPS(Device):
         try:
             gpsd.connect()
             self.connected = True
-        except:
+        except Exception:
             self.connected = False
         self.values = {}
         self.report = None

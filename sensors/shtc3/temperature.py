@@ -12,7 +12,7 @@ class Temperature(Sensor):
         try:
             temperature, _ = self.device.measurements
             return super().value(temperature)
-        except:
+        except Exception:
             return None
 
     def figure(self, current, daily_range):

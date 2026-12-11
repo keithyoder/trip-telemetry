@@ -7,5 +7,5 @@ class Climb(Sensor):
     def value(self):
         try:
             return super().value(self.device.report.climb)
-        except:
+        except Exception:
             return None

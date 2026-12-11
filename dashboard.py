@@ -1,5 +1,4 @@
 from dash import Dash, html, dcc, Input, Output, callback, no_update
-import dash_daq as daq
 import time
 import asyncio
 import threading

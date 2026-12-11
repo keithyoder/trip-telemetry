@@ -21,7 +21,7 @@ class Lux(Sensor):
             bits = RESOLUTION_BITS.get(self.device.resolution, 20)  # fall back to worst case
             max_raw = (2 ** bits) - 1
             return None if raw >= max_raw else super().value(self.device.lux)
-        except:
+        except Exception:
             return None
 
     def dashboard_gauge(self):

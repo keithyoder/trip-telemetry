@@ -17,7 +17,7 @@ class BMP581(Device):
             self.device = adafruit_bmp5xx.BMP5XX_I2C(board.I2C())
             self.device.sea_level_pressure = sea_level_pressure_hpa
             self._mode_module = adafruit_bmp5xx
-        except:
+        except Exception:
             self.device = None
             self._mode_module = None
         self.sensors = [

@@ -13,7 +13,7 @@ class LTR390(Device):
             self.device = adafruit_ltr390.LTR390(I2C())
             self.device.gain = adafruit_ltr390.Gain.GAIN_1X
             self.device.resolution = adafruit_ltr390.Resolution.RESOLUTION_13BIT
-        except:
+        except Exception:
             self.device = None
         self.values = {}
         self.sensors = [

@@ -7,5 +7,5 @@ class Speed(Sensor):
     def value(self):
         try:
             return super().value(self.device.report.hspeed)
-        except:
+        except Exception:
             return None

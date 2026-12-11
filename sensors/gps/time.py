@@ -8,5 +8,5 @@ class Time(Sensor):
     def value(self):
         try:
             return super().value(datetime.fromisoformat(self.device.report.time))
-        except:
+        except Exception:
             return None
