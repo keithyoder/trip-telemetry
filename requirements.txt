@@ -5,10 +5,11 @@ adafruit-circuitpython-ltr390==1.1.21
 adafruit-circuitpython-shtc3==1.1.19
 Adafruit-PlatformDetect==3.89.1
 setuptools==84.0.0
+dash==3.2.0
+plotly==6.3.0
 dash_daq==0.6.0
 pymongo==4.17.0
 gpsd-py3==0.3.0
-pytz==2026.3
 geopandas==1.1.4
 python-dotenv==1.2.3
 pika==1.4.4
