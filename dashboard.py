@@ -1,4 +1,4 @@
-from dash import Dash, html, dcc, Input, Output, callback
+from dash import Dash, html, dcc, Input, Output, callback, no_update
 import dash_daq as daq
 import time
 import asyncio
@@ -13,6 +13,7 @@ from devices.gps import GPS
 from loggers.rabbit_mq import RabbitMQLogger
 
 from sensors.calculated.odometer_today import OdometerToday
+from helpers.log_throttle import LogThrottle
 from dotenv import load_dotenv
 import os
 
@@ -33,6 +34,7 @@ values = {}
 
 #logger = MongoDBLogger()
 logger = RabbitMQLogger()
+log_throttle = LogThrottle()
 app = Dash()
 
 app.layout = html.Div(
@@ -57,6 +59,15 @@ app.layout = html.Div(
     ]
 )
 
+def gauge_figure(key):
+    daily_range = logger.daily_max_min(key)
+    if not daily_range:  # no readings stored yet today
+        return no_update
+    return shtc3.sensor(key).figure(
+        current=values.get(key, 0),
+        daily_range=daily_range[0]
+    )
+
 @callback(
     [
         Output('shtc3_temperature', 'figure'),
@@ -69,14 +80,8 @@ app.layout = html.Div(
 )
 
 def update_output(n):
-    figure = shtc3.sensor("shtc3_temperature").figure(
-        current=values.get("shtc3_temperature", 0),
-        daily_range=logger.daily_max_min("shtc3_temperature")[0]
-    )
-    humidity = shtc3.sensor("shtc3_humidity").figure(
-        current=values.get("shtc3_humidity", 0),
-        daily_range=logger.daily_max_min("shtc3_humidity")[0]
-    )
+    figure = gauge_figure("shtc3_temperature")
+    humidity = gauge_figure("shtc3_humidity")
     if 'bmp581_pressure' not in values:    
         pressure = '0' 
     else:
@@ -87,24 +92,26 @@ def update_output(n):
     else:
         light = f"{values['ltr390_lux']:.0f}"
 
-    return [figure, pressure, light, humidity, f"{odometer_today.value():0>6.2f}"]
+    return [figure, pressure, light, humidity, f"{odometer_today.value() or 0:0>6.2f}"]
 
 def read_sensors():
     while True:
         values["timestamp"] = datetime.now(UTC).replace(microsecond=0)
         values["device"] = DEVICE
         for device in devices:
-            if device.is_connected():
-                try:
-                    device.read()
-                except Exception as e:
-                    print(f"[ERROR] {device.name} read failed: {e}")
+            # read() checks the connection itself; OBD uses it to reconnect
+            try:
+                device.read()
+            except Exception as e:
+                print(f"[ERROR] {device.name} read failed: {e}")
         time.sleep(1)
         for device in devices:
             values.update(device.values)
         gps_timestamp = values.get("gps_timestamp")
         values["timestamp"] = gps_timestamp if gps_timestamp is not None else values["timestamp"]
-        logger.write(values)
+        record = log_throttle.filter(values)
+        if record is not None:
+            logger.write(record)
 
 def run_async_loop(loop):
     asyncio.set_event_loop(loop)

@@ -11,14 +11,85 @@ from bson import ObjectId
 load_dotenv()
 
 def MongoClient():
-    client = pymongo.MongoClient('localhost', 27017)
+    client = pymongo.MongoClient('localhost', 27017, tz_aware=True)
     db = client['pi_i2c_logger']
     collection = db['logs']
     return client, db, collection
 
-class MongoDBLogger:
+class MongoQueries:
+    """Queries and indexing for self.collection, shared by the loggers"""
+
+    def ensure_index(self):
+        """Index timestamp, which daily_max_min and trip detection search by"""
+        try:
+            self.collection.create_index('timestamp')
+        except Exception as e:
+            print(f"Could not index logs by timestamp: {e}")
+
+    def avg_per_minute(self, key):
+        pipeline = [
+            {
+                '$addFields': {
+                    'ts': { '$toDate': "$timestamp" }
+                }
+            },
+            {
+                '$group': {
+                    '_id': {
+                        '$dateTrunc': { 'date': "$ts", 'unit': "minute" }
+                    },
+                    'average': {'$avg': f'${key}'}
+                }
+            },
+            {
+                '$sort': {'_id': 1}
+            }
+        ]
+        return list(self.collection.aggregate(pipeline))
+    
+    def daily_max_min(self, key):
+        pipeline = [
+            # match the stored datetime first so the timestamp index is used
+            {
+                "$match": {
+                    "timestamp": {
+                        "$gte": Today.start(),
+                        "$lt": Today.end()
+                    },
+                    key: {"$ne": None}   # <- exclude nulls
+                }
+            },
+            {
+                "$group": {
+                    "_id": None,
+                    "maxReading": {
+                        "$top": {
+                            "sortBy": {key: -1},
+                            "output": {
+                                "value": "$"+key,
+                                "time": "$timestamp"
+                            }
+                        }
+                    },
+                    "minReading": {
+                        "$top": {
+                            "sortBy": {key: 1},
+                            "output": {
+                                "value": "$"+key,
+                                "time": "$timestamp"
+                            }
+                        }
+                    }
+                }
+            }
+        ]
+        return list(self.collection.aggregate(pipeline))
+
+
+class MongoDBLogger(MongoQueries):
     def __init__(self, enable_rabbitmq=None):
         self.client, self.db, self.collection = MongoClient()
+        self.ensure_index()
         if enable_rabbitmq is None:
             enable_rabbitmq = env.get('RABBITMQ_ENABLED', 'true').lower() in ('true', '1', 'yes')
      
@@ -116,66 +187,3 @@ class MongoDBLogger:
         except Exception as e:
             # Avoid infinite recursion in case logging fails
             print(f"Mongo logging error: {e}")
-
-    def avg_per_minute(self, key):
-        pipeline = [
-            {
-                '$addFields': {
-                    'ts': { '$toDate': "$timestamp" }
-                }
-            },
-            {
-                '$group': {
-                    '_id': {
-                        '$dateTrunc': { 'date': "$ts", 'unit': "minute" }
-                    },
-                    'average': {'$avg': f'${key}'}
-                }
-            },
-            {
-                '$sort': {'_id': 1}
-            }
-        ]
-        return list(self.collection.aggregate(pipeline))
-    
-    def daily_max_min(self, key):
-        pipeline = [
-            {
-                '$addFields': {
-                    'ts': { '$toDate': "$timestamp" }
-                }
-            },
-            {
-                "$match": {
-                    "ts": {
-                        "$gte": Today.start(),
-                        "$lt": Today.end()
-                    },
-                    key: {"$ne": None}   # <- exclude nulls
-                }
-            },
-            {
-                "$group": {
-                    "_id": None,
-                    "maxReading": {
-                        "$top": {
-                            "sortBy": {key: -1},
-                            "output": {
-                                "value": "$"+key,
-                                "time": "$timestamp"
-                            }
-                        }
-                    },
-                    "minReading": {
-                        "$top": {
-                            "sortBy": {key: 1},
-                            "output": {
-                                "value": "$"+key,
-                                "time": "$timestamp"
-                            }
-                        }
-                    }
-                }
-            }
-        ]
-        return list(self.collection.aggregate(pipeline))
