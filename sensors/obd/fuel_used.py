@@ -43,9 +43,10 @@ class FuelUsed(Sensor):
     AFR_ETHANOL = 9.0
     AFR_GASOLINE = 14.7
     AIR_DENSITY_G_L = 1.184  # at 25degC, 101.3 kPa (SAE standard conditions)
-    MAX_INTERVAL_SECONDS = 3.0  # normal cadence is ~1s; anything longer
-    # (restart, hang, slow query) gets clamped
-    # rather than multiplied straight into the total
+    # A read cycle takes 3-4 s with every OBD query, so the cap has to sit well
+    # above that or normal readings lose time. Longer gaps (restart, hang, lost
+    # car) get clamped rather than multiplied straight into the total.
+    MAX_INTERVAL_SECONDS = 10.0
     CALIBRATION_FACTOR = 1.685
 
     def __init__(self, device):

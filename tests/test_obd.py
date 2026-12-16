@@ -112,5 +112,7 @@ def test_fuel_used_matches_a_hand_calculation(monkeypatch, clock):
     assert sensor.value() == 0  # no interval to measure yet
     clock.now += 1
     assert sensor.value() == pytest.approx(3.394, abs=0.002)
-    clock.now += 600  # a long gap counts as 3 s at most
-    assert sensor.value() == pytest.approx(3 * 3.394, abs=0.005)
+    clock.now += 4  # a normal slow read cycle counts in full
+    assert sensor.value() == pytest.approx(4 * 3.394, abs=0.005)
+    clock.now += 600  # a long gap counts as 10 s at most
+    assert sensor.value() == pytest.approx(10 * 3.394, abs=0.01)
