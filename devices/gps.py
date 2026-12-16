@@ -8,6 +8,10 @@ from sensors.gps.time import Time
 from sensors.gps.climb import Climb
 from sensors.gps.satellites import Satellites
 from sensors.gps.heading import Heading
+from sensors.gps.accuracy import Accuracy
+from sensors.gps.accuracy_vertical import AccuracyVertical
+from sensors.gps.speed_error import SpeedError
+from sensors.gps.fix_mode import FixMode
 from helpers.solar_position import SolarPosition
 
 
@@ -31,6 +35,10 @@ class GPS(Device):
             Climb(self),
             Satellites(self),
             Heading(self),
+            Accuracy(self),
+            AccuracyVertical(self),
+            SpeedError(self),
+            FixMode(self),
         ]
 
     def read(self):
@@ -48,8 +56,9 @@ class GPS(Device):
         missing = []
         if mode < 2:
             missing += ["gps_latitude", "gps_longitude", "gps_speed", "gps_heading"]
+            missing += ["gps_accuracy", "gps_speed_error"]
         if mode < 3:
-            missing += ["gps_altitude", "gps_climb"]
+            missing += ["gps_altitude", "gps_climb", "gps_accuracy_v"]
         for key in missing:
             self.values[key] = None
 
