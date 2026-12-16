@@ -71,6 +71,7 @@ class FakeOBD:
 
     def __init__(self):
         self.ignition = True
+        self.adapter_present = True  # False: the USB adapter is gone, opens fail
         self.readings = {"RPM": 2000.0, "ENGINE_LOAD": 50.0, "SPEED": 40.0, "ELM_VOLTAGE": 12.6}
         self.connections = []
 
@@ -84,7 +85,10 @@ class FakeOBDConnection:
     def __init__(self, car):
         self.car = car
         # like python-obd, the status is fixed at connect time
-        self._status = OBDStatus.CAR_CONNECTED if car.ignition else OBDStatus.OBD_CONNECTED
+        if not car.adapter_present:
+            self._status = OBDStatus.NOT_CONNECTED
+        else:
+            self._status = OBDStatus.CAR_CONNECTED if car.ignition else OBDStatus.OBD_CONNECTED
         self.supported_commands = set()
         self.closed = False
 

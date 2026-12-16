@@ -32,7 +32,10 @@ from sensors.obd.fuel_used import FuelUsed
 
 
 class USBOBD(Device):
-    RECONNECT_INTERVAL_SECONDS = 30
+    RECONNECT_INTERVAL_SECONDS = 30  # steady retry rate while the car is off or the adapter is gone
+    RETRY_MIN_SECONDS = 2  # first retry after the link drops, doubling after each failure
+    RETRY_MAX_SECONDS = 10  # backoff cap shortly after a working connection was lost
+    RECENT_SECONDS = 300  # how long a lost connection counts as "just dropped"
     ECU_SILENCE_SECONDS = 30  # no RPM answer for this long means the car is gone
 
     def __init__(self, port):
@@ -41,7 +44,10 @@ class USBOBD(Device):
         self._reconnect_thread = None
         self._silent_since = None
         self._last_attempt = time.monotonic()
+        self._last_healthy = None
+        self._retry_delay = self.RETRY_MIN_SECONDS
         self.obd = self._open()
+        self._schedule_retry(self.obd)
         self.sensors = [
             Speed(self),
             RPM(self),
@@ -68,6 +74,8 @@ class USBOBD(Device):
         now = time.monotonic()
 
         if self.is_connected():
+            self._last_healthy = now
+            self._retry_delay = self.RETRY_MIN_SECONDS
             super().read()
             if self.values.get("obd_rpm") is not None:
                 self._silent_since = None
@@ -83,7 +91,7 @@ class USBOBD(Device):
             values[battery.key] = battery.value()
         self.values = values
 
-        if now - self._last_attempt >= self.RECONNECT_INTERVAL_SECONDS:
+        if now - self._last_attempt >= self._retry_delay:
             self._start_reconnect()
 
     def _open(self):
@@ -110,7 +118,25 @@ class USBOBD(Device):
                 logging.warning(f"[OBD] close failed: {e}")
         new = self._open()
         self._last_attempt = time.monotonic()
+        self._schedule_retry(new)
         self.obd = new
+
+    def _schedule_retry(self, obd):
+        """
+        Pick the wait before the next attempt, should this one not reach the car.
+
+        A drop while driving is the USB adapter re-enumerating, and it needs a
+        few quick retries to catch it once it is ready. With the car off, or
+        the adapter unplugged, there is nothing to catch, so stay at 30 s.
+        """
+        now = time.monotonic()
+        recent = self._last_healthy is not None and now - self._last_healthy < self.RECENT_SECONDS
+        if obd is not None and obd.is_connected():
+            self._retry_delay = self.RETRY_MIN_SECONDS
+        elif recent:
+            self._retry_delay = min(self._retry_delay * 2, self.RETRY_MAX_SECONDS)
+        else:
+            self._retry_delay = self.RECONNECT_INTERVAL_SECONDS
 
     def close(self):
         if self.obd is not None:

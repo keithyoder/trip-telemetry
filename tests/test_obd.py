@@ -70,6 +70,33 @@ def test_does_not_reconnect_more_than_every_thirty_seconds(adapter, car):
     assert len(car.connections) <= 5
 
 
+def test_retries_quickly_after_the_adapter_drops_while_driving(adapter, car):
+    _, tick = adapter()
+    tick(5)
+
+    car.adapter_present = False
+    car.connections[-1].close()  # the USB link dies mid-trip
+    tick(20)
+    attempts_while_gone = len(car.connections)
+
+    car.adapter_present = True
+    assert tick(12)["obd_rpm"] == 2000, "should be back within the 10 s backoff cap"
+    assert attempts_while_gone >= 4
+
+
+def test_backs_off_to_thirty_seconds_when_the_adapter_stays_away(adapter, car):
+    _, tick = adapter()
+    tick(5)
+    car.adapter_present = False
+    car.connections[-1].close()
+
+    tick(600)  # past the "just dropped" window
+
+    before = len(car.connections)
+    tick(120)
+    assert len(car.connections) - before <= 5
+
+
 def test_fuel_used_matches_a_hand_calculation(monkeypatch, clock):
     # 2.0 L at 2000 rpm and 50% load, E30, for one second:
     #   air  = 2.0 * (2000 / 120) * 1.184 * 0.5        = 19.733 g
