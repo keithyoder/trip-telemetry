@@ -47,7 +47,10 @@ class FuelUsed(Sensor):
     # above that or normal readings lose time. Longer gaps (restart, hang, lost
     # car) get clamped rather than multiplied straight into the total.
     MAX_INTERVAL_SECONDS = 10.0
-    CALIBRATION_FACTOR = 1.685
+    # Provisional: the 1.685 measured against a fill-up (September 6-7, mostly
+    # below 60 km/h) without the ~19% of time the old 3 s cap was dropping.
+    # Recalibrate at the next fill-up.
+    CALIBRATION_FACTOR = 1.415
 
     def __init__(self, device):
         super().__init__(device, "obd_fuel_used_ml", "mL", precision=3)
