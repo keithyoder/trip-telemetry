@@ -101,7 +101,7 @@ def test_fuel_used_matches_a_hand_calculation(monkeypatch, clock):
     # 2.0 L at 2000 rpm and 50% load, E30, for one second:
     #   air  = 2.0 * (2000 / 120) * 1.184 * 0.5        = 19.733 g
     #   fuel = 19.733 / 12.9205 (blended AFR)          = 1.5273 g
-    #   volume = 1.5273 / 0.7582 g/mL * 1.685 (calib.) = 3.394 mL
+    #   volume = 1.5273 / 0.7582 g/mL * 1.415 (calib.) = 2.850 mL
     class Engine:
         def query(self, command):
             return {"RPM": 2000.0, "ENGINE_LOAD": 50.0}[command.name]
@@ -111,6 +111,8 @@ def test_fuel_used_matches_a_hand_calculation(monkeypatch, clock):
 
     assert sensor.value() == 0  # no interval to measure yet
     clock.now += 1
-    assert sensor.value() == pytest.approx(3.394, abs=0.002)
-    clock.now += 600  # a long gap counts as 3 s at most
-    assert sensor.value() == pytest.approx(3 * 3.394, abs=0.005)
+    assert sensor.value() == pytest.approx(2.850, abs=0.002)
+    clock.now += 4  # a normal slow read cycle counts in full
+    assert sensor.value() == pytest.approx(4 * 2.850, abs=0.005)
+    clock.now += 600  # a long gap counts as 10 s at most
+    assert sensor.value() == pytest.approx(10 * 2.850, abs=0.01)
