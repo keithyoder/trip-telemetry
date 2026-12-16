@@ -3,8 +3,15 @@ import pytest
 
 from devices.gps import GPS
 
-POSITION = ["gps_latitude", "gps_longitude", "gps_speed", "gps_heading"]
-VERTICAL = ["gps_altitude", "gps_climb"]
+POSITION = [
+    "gps_latitude",
+    "gps_longitude",
+    "gps_speed",
+    "gps_heading",
+    "gps_accuracy",
+    "gps_speed_error",
+]
+VERTICAL = ["gps_altitude", "gps_climb", "gps_accuracy_v"]
 
 
 def read_with_fix(monkeypatch, mode):
@@ -14,9 +21,12 @@ def read_with_fix(monkeypatch, mode):
     report.sats_valid = 4
     if mode >= 2:
         report.lat, report.lon, report.hspeed = -8.05, -34.9, 12.0
+        # from_json fills every error with 0 when the packet lacks it
+        report.error = {"c": 0, "s": 0.15, "t": 0.005, "v": 0, "x": 1.494, "y": 1.394}
         report.time = "2026-01-01T12:00:00.000Z"
     if mode >= 3:
         report.alt = 450.0
+        report.error["v"] = 2.392
 
     monkeypatch.setattr(gpsd, "get_current", lambda: report)
     device = GPS()
@@ -31,6 +41,7 @@ def test_records_no_position_without_a_fix(monkeypatch, mode):
 
     assert all(values[key] is None for key in POSITION + VERTICAL)
     assert values["gps_satellites"] == 4
+    assert values["gps_fix_mode"] == mode
 
 
 def test_2d_fix_has_a_position_but_no_altitude(monkeypatch):
@@ -38,6 +49,9 @@ def test_2d_fix_has_a_position_but_no_altitude(monkeypatch):
 
     assert (values["gps_latitude"], values["gps_longitude"]) == (-8.05, -34.9)
     assert values["gps_speed"] == 12.0
+    assert values["gps_fix_mode"] == 2
+    assert values["gps_accuracy"] == 1.5  # the worse of epx and epy
+    assert values["gps_speed_error"] == 0.15
     assert all(values[key] is None for key in VERTICAL)
 
 
@@ -45,6 +59,8 @@ def test_3d_fix_has_everything(monkeypatch):
     values = read_with_fix(monkeypatch, 3)
 
     assert values["gps_altitude"] == 450
+    assert values["gps_fix_mode"] == 3
+    assert values["gps_accuracy_v"] == 2.4
     assert values["gps_timestamp"].year == 2026
 
 
